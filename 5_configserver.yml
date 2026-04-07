@@ -1,0 +1,37 @@
+# 1. Definición del Deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: configserver-deployment
+  labels:
+    app: configserver
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: configserver
+  template:
+    metadata:
+      labels:
+        app: configserver
+    spec:
+      containers:
+      - name: configserver
+        # Reemplaza con tu imagen real
+        image: albertoesteva88/configserver:s14
+        ports:
+        - containerPort: 8071
+---
+# 2. Definición del Servicio
+apiVersion: v1
+kind: Service
+metadata:
+  name: configserver
+spec:
+  selector:
+    app: configserver
+  type: LoadBalancer
+  ports:
+    - protocol: TCP
+      port: 8071      # Puerto expuesto en el cluster
+      targetPort: 8071 # Puerto del contenedor

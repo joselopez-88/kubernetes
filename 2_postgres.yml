@@ -1,0 +1,81 @@
+# 1. El "Contrato" de Almacenamiento (PVC)
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgres-pvc
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi # Suficiente para desarrollo
+---
+# 2. El Despliegue de la Base de Datos
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: keycloak-db
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: keycloak-db
+  template:
+    metadata:
+      labels:
+        app: keycloak-db
+    spec:
+      containers:
+      - name: postgres
+        image: postgres:15 # Usamos la oficial (puedes usar la tuya 15-mx)
+        env:
+        - name: KEYCLOAK_DB_NAME
+          valueFrom:
+            configMapKeyRef:
+              name: eazybank-configmap
+              key: KEYCLOAK_DB_NAME
+        - name: KEYCLOAK_DB_USER
+          valueFrom:
+            configMapKeyRef:
+              name: eazybank-configmap
+              key: KEYCLOAK_DB_USER
+        - name: KEYCLOAK_DB_PASSWORD
+          ValueFrom:
+            configMapKeyRef:
+              name: eazybank-configmap
+              key: KEYCLOAK_DB_PASSWORD
+        ports:
+        - containerPort: 5432
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "250m"
+          limits:
+            memory: "512Mi"
+            cpu: "500m"
+        # Healthcheck (Equivalente al de Compose)
+        readinessProbe:
+          exec:
+            command: ["psql", "-U", "keycloak", "-d", "keycloak", "-c", "SELECT 1"]
+          initialDelaySeconds: 15
+          periodSeconds: 10
+        volumeMounts:
+        - name: postgres-storage
+          mountPath: /var/lib/postgresql/data
+      volumes:
+      - name: postgres-storage
+        persistentVolumeClaim:
+          claimName: postgres-pvc
+---
+# 3. El Servicio (Para que Keycloak lo encuentre)
+apiVersion: v1
+kind: Service
+metadata:
+  name: keycloak-db
+spec:
+  selector:
+    app: keycloak-db
+  ports:
+    - protocol: TCP
+      port: 5432
+      targetPort: 5432
